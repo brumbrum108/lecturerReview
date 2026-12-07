@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String?  @unique @db.VarChar(255)
+  nickname     String?  @unique @db.VarChar(80)
+  passwordHash String   @map("password_hash")
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  savedLecturers SavedLecturer[]
+  reviewVotes  ReviewVote[]
+  savedReviews SavedReview[]
+  reviewReports ReviewReport[]
+  authoredReviews Review[] @relation("ReviewAuthor")
+
+  @@map("users")
+}
+
+model University {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(255)
+  address     String    @default("") @db.VarChar(255)
+  description String    @default("")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+  lecturers   Lecturer[]
+
+  @@index([name], map: "universities_name_idx")
+  @@index([deletedAt], map: "universities_deleted_at_idx")
+  @@map("universities")
+}
+
+model Lecturer {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String     @db.VarChar(255)
+  department   String     @default("") @db.VarChar(160)
+  universityId String     @map("university_id") @db.Uuid
+  university   University @relation(fields: [universityId], references: [id])
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  deletedAt    DateTime?  @map("deleted_at")
+  savedBy      SavedLecturer[]
+  reviews      Review[]
+
+  @@index([name], map: "lecturers_name_idx")
+  @@index([universityId], map: "lecturers_university_id_idx")
+  @@index([deletedAt], map: "lecturers_deleted_at_idx")
+  @@map("lecturers")
+}
+
+model Review {
+  id                   String   @id @default(uuid()) @db.Uuid
+  lecturerId           String   @map("lecturer_id") @db.Uuid
+  lecturer             Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+  authorUserId         String?  @map("author_user_id") @db.Uuid
+  author               User?    @relation("ReviewAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  universityId         String   @map("university_id") @db.Uuid
+  courseCode           String   @map("course_code") @db.VarChar(40)
+  courseCodeNormalized String   @map("course_code_normalized") @db.VarChar(40)
+  semester             String   @db.VarChar(80)
+  rating               Int
+  difficulty           Int
+  wouldTakeAgain       Boolean  @map("would_take_again")
+  attendance           String   @db.VarChar(40)
+  textbook             String   @db.VarChar(40)
+  grade                String?  @db.VarChar(40)
+  content              String
+  tags                 String[]
+  deviceHash           String?  @map("device_hash") @db.VarChar(64)
+  anonymousSessionHash String?  @map("anonymous_session_hash") @db.VarChar(64)
+  moderationStatus     String   @default("PENDING") @map("moderation_status") @db.VarChar(40)
+  moderationDecision   String   @default("PENDING") @map("moderation_decision") @db.VarChar(40)
+  moderationReason     String   @default("") @map("moderation_reason")
+  moderationModel      String?  @map("moderation_model") @db.VarChar(120)
+  moderationResult     Json?    @map("moderation_result")
+  moderationScore      Float    @default(0) @map("moderation_score")
+  moderatedAt          DateTime? @map("moderated_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+  votes                ReviewVote[]
+  savedBy              SavedReview[]
+  reports              ReviewReport[]
+
+  @@index([lecturerId], map: "reviews_lecturer_id_idx")
+  @@index([authorUserId], map: "reviews_author_user_id_idx")
+  @@index([deviceHash], map: "reviews_device_hash_idx")
+  @@index([anonymousSessionHash], map: "reviews_anonymous_session_hash_idx")
+  @@index([moderationStatus], map: "reviews_moderation_status_idx")
+  @@index([courseCodeNormalized], map: "reviews_course_code_normalized_idx")
+  @@map("reviews")
+}
+
+model ReviewVote {
+  userId    String   @map("user_id") @db.Uuid
+  reviewId  String   @map("review_id") @db.Uuid
+  value     Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([userId, reviewId])
+  @@index([reviewId], map: "review_votes_review_id_idx")
+  @@map("review_votes")
+}
+
+model SavedReview {
+  userId    String   @map("user_id") @db.Uuid
+  reviewId  String   @map("review_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([userId, reviewId])
+  @@index([reviewId], map: "saved_reviews_review_id_idx")
+  @@map("saved_reviews")
+}
+
+model ReviewReport {
+  userId    String   @map("user_id") @db.Uuid
+  reviewId  String   @map("review_id") @db.Uuid
+  reason    String   @default("")
+  status    String   @default("PENDING") @db.VarChar(40)
+  resolvedAt DateTime? @map("resolved_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([userId, reviewId])
+  @@index([reviewId], map: "review_reports_review_id_idx")
+  @@map("review_reports")
+}
+
+model SavedLecturer {
+  userId     String   @map("user_id") @db.Uuid
+  lecturerId String   @map("lecturer_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lecturer   Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lecturerId])
+  @@index([lecturerId], map: "saved_lecturers_lecturer_id_idx")
+  @@map("saved_lecturers")
+}
+
+model AddRequest {
+  id              String    @id @default(uuid()) @db.Uuid
+  type            String    @db.VarChar(40)
+  status          String    @default("PENDING") @db.VarChar(40)
+  requesterUserId String?   @map("requester_user_id") @db.Uuid
+  requesterName   String    @default("") @map("requester_name") @db.VarChar(120)
+  requesterContact String   @default("") @map("requester_contact") @db.VarChar(255)
+  universityName  String    @default("") @map("university_name") @db.VarChar(255)
+  universityId    String?   @map("university_id") @db.Uuid
+  address         String    @default("") @db.VarChar(255)
+  description     String    @default("")
+  lecturerName    String    @default("") @map("lecturer_name") @db.VarChar(255)
+  department      String    @default("") @db.VarChar(160)
+  note            String    @default("")
+  createdEntityId String?   @map("created_entity_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  reviewedAt      DateTime? @map("reviewed_at")
+
+  @@index([status], map: "add_requests_status_idx")
+  @@index([type], map: "add_requests_type_idx")
+  @@index([createdAt], map: "add_requests_created_at_idx")
+  @@map("add_requests")
+}

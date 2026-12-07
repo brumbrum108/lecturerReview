@@ -1,0 +1,10 @@
+ALTER TABLE "reviews" ADD COLUMN "moderation_status" VARCHAR(40) NOT NULL DEFAULT 'PUBLISHED';
+ALTER TABLE "reviews" ADD COLUMN "moderation_decision" VARCHAR(40) NOT NULL DEFAULT 'ALLOW';
+ALTER TABLE "reviews" ADD COLUMN "moderation_reason" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "reviews" ADD COLUMN "moderation_model" VARCHAR(120);
+ALTER TABLE "reviews" ADD COLUMN "moderation_result" JSONB;
+ALTER TABLE "reviews" ADD COLUMN "moderation_score" DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE "reviews" ADD COLUMN "moderated_at" TIMESTAMP(3);
+ALTER TABLE "reviews" ALTER COLUMN "moderation_status" SET DEFAULT 'PENDING';
+ALTER TABLE "reviews" ALTER COLUMN "moderation_decision" SET DEFAULT 'PENDING';
+CREATE INDEX "reviews_moderation_status_idx" ON "reviews"("moderation_status");
